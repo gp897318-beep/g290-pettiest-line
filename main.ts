@@ -7,28 +7,40 @@ const LINE =
   "My calendar declined my own meeting because I was busy, then emailed me to ask why I missed it.";
 const LIMIT = 140;
 
-function main() {
-  const text = LINE.trim();
-  if (text.length === 0) {
+// The gate counts UTF-8 characters, so check both the character count and
+// the byte count: a line of multi-byte characters could pass a character
+// count while failing a byte-based gate.
+function validateLine(line) {
+  if (line.length === 0) {
     throw new Error("entry line is empty");
   }
-  if (text !== LINE) {
+  if (line.trim() !== line) {
     throw new Error("entry line has surrounding whitespace");
   }
-  if (text.length > LIMIT) {
+  if (line.length > LIMIT) {
     throw new Error(
-      `entry line is ${text.length} characters, over the ${LIMIT} limit`,
+      `entry line is ${line.length} characters, over the ${LIMIT} limit`,
     );
   }
-  if (/[\n\r]/.test(text)) {
+  if (Buffer.byteLength(line, "utf8") > LIMIT) {
+    throw new Error(
+      `entry line is ${Buffer.byteLength(line, "utf8")} UTF-8 bytes, over the ${LIMIT} limit`,
+    );
+  }
+  if (/[\n\r]/.test(line)) {
     throw new Error("entry line must be exactly one line");
   }
-  for (const ch of text) {
+  for (const ch of line) {
     const code = ch.codePointAt(0);
     if (code < 0x20 || code === 0x7f) {
       throw new Error("entry line contains a control character");
     }
   }
+  return line;
+}
+
+function main() {
+  const text = validateLine(LINE);
   const dir = process.env.MAKEFUN_OUTPUT_DIR ?? "output";
   mkdirSync(dir, { recursive: true });
   const path = join(dir, "entry.txt");
